@@ -14,3 +14,11 @@
 ## 分析範圍
 
 僅供教育及概念設計。桿件為理想鉸接、線彈性、小變形模型。位移限制取最大垂直位移絕對值。Euler 檢核採 K=1。自重與非節點載重等效至節點。未檢核接頭、局部挫屈、平面外穩定及完整設計規範。
+
+## 公開部署驗證
+
+- GitHub：https://github.com/C-Kyle12/StructLab
+- Streamlit Community Cloud：https://structlab-kyle12.streamlit.app/
+- 入口 app.py，分支 main。公開網址可載入首頁、結構分析及英文介面。
+- 公開最佳化執行成功，預設搜尋最輕可行方案為 Warren，H=4 m、n=4、D=180 mm、t=8 mm，質量約 3.270 t。
+- 本機八項測試通過，包含網站導覽與語言狀態測試。
