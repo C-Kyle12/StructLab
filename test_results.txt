@@ -1,0 +1,9 @@
+test_bridges (test_structural.TestStructural.test_bridges) ... ok
+test_scan (test_structural.TestStructural.test_scan) ... ok
+test_triangle (test_structural.TestStructural.test_triangle) ... ok
+test_unstable (test_structural.TestStructural.test_unstable) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.127s
+
+OK
