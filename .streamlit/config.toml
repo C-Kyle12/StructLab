@@ -1,8 +1,22 @@
-[theme]
+[theme.light]
 primaryColor = "#2563EB"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F1F5F9"
 textColor = "#0F172A"
+borderColor = "#CBD5E1"
+dataframeBorderColor = "#CBD5E1"
+dataframeHeaderBackgroundColor = "#E2E8F0"
+showWidgetBorder = true
+
+[theme.dark]
+primaryColor = "#60A5FA"
+backgroundColor = "#111827"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#E2E8F0"
+borderColor = "#475569"
+dataframeBorderColor = "#475569"
+dataframeHeaderBackgroundColor = "#273449"
+showWidgetBorder = true
 
 [browser]
 gatherUsageStats = false
