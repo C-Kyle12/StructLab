@@ -1,13 +1,30 @@
 import unittest
 import numpy as np
 from structural import Material,Section,bridge,solve
-from custom import triangle_tables,build_custom,to_tables
+from custom import triangle_tables,build_custom,to_tables,editor_payload,editor_tables
 from study import moving_load
 
 class TestExtensions(unittest.TestCase):
     def setUp(self):
         self.mat=Material()
         self.sec=Section(.005,1e-5)
+
+    def test_editor_roundtrip(self):
+        n,m=triangle_tables()
+        nn,mm=editor_tables(editor_payload(n,m))
+        model,_=build_custom(nn,mm,self.mat,self.sec)
+        np.testing.assert_allclose(solve(model)["members"].force_kN,[37.5,-62.5,-62.5],atol=1e-8)
+        empty=editor_tables({"nodes":[],"members":[]})
+        self.assertTrue(all(t.empty for t in empty))
+
+    def test_editor_rejects_duplicate_edges_and_nodes(self):
+        n,m=triangle_tables()
+        payload=editor_payload(n,m)
+        payload["members"].append(dict(payload["members"][0]))
+        with self.assertRaises(ValueError): editor_tables(payload)
+        payload=editor_payload(n,m)
+        payload["nodes"][1]["x_m"]=0.
+        with self.assertRaises(ValueError): editor_tables(payload)
 
     def test_custom_triangle_remapped_ids(self):
         n,m=triangle_tables()

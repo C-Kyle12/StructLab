@@ -5,9 +5,11 @@ import plotly.express as px
 import numpy as np
 import pandas as pd
 from functools import partial
+from pathlib import Path
+import streamlit.components.v1 as components
 from structural import Material,Section,bridge,solve,Model
 from study import scan, moving_load
-from custom import triangle_tables, to_tables, build_custom
+from custom import triangle_tables, to_tables, build_custom, editor_payload, editor_tables
 st.set_page_config(page_title="StructLab",layout="wide",page_icon="🏗️")
 number_input=partial(st.number_input,persist_state="session")
 slider=partial(st.slider,persist_state="session")
@@ -16,7 +18,7 @@ multiselect=partial(st.multiselect,persist_state="session")
 checkbox=partial(st.checkbox,persist_state="session")
 st.markdown("""<style>
 .block-container {padding-top:2rem; max-width:1500px}
-[data-testid="stMetric"] {border:1px solid #cbd5e1; border-radius:12px; padding:14px}
+[data-testid="stMetric"] {border:1px solid rgba(148,163,184,.45); border-radius:12px; padding:14px}
 h1,h2,h3 {letter-spacing:-0.025em}
 </style>""", unsafe_allow_html=True)
 def remember_page():
@@ -24,29 +26,11 @@ def remember_page():
 lang=st.sidebar.radio("語言 / Language",["繁體中文","English"],key="lang",on_change=remember_page)
 zh=lang=="繁體中文"
 def tr(a,b): return a if zh else b
-theme=st.sidebar.radio(tr("外觀","Appearance"),["light","dark"],format_func=lambda x: tr("淺色","Light") if x=="light" else tr("深色","Dark"),horizontal=True,key="theme")
+# Use the native Streamlit theme for every widget, including canvas dataframes.
+st.sidebar.caption(tr("外觀：右上角 ⋮ → 淺色 / 深色。","Appearance: top-right ⋮ → Light / Dark."))
 def plot_chart(fig,**kwargs):
-    dark=theme=="dark"
-    fig.update_layout(template="plotly_dark" if dark else "plotly_white",
-                      paper_bgcolor="#111827" if dark else "#ffffff",
-                      plot_bgcolor="#1e293b" if dark else "#ffffff",
-                      font_color="#e2e8f0" if dark else "#0f172a")
-    return st.plotly_chart(fig,theme=None,**kwargs)
-if theme=="dark":
-    st.markdown("""<style>
-    [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stHeader"] {background:#111827 !important}
-    [data-testid="stSidebar"], [data-testid="stSidebarContent"] {background:#1e293b !important}
-    [data-testid="stApp"] {color:#e2e8f0; --text-color:#e2e8f0}
-    [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"], [data-testid="stCaptionContainer"],
-    [data-testid="stMetric"], h1,h2,h3 {color:#e2e8f0 !important}
-    [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] {background:#e2e8f0 !important;color:#0f172a !important}
-    [data-baseweb="select"] *, [data-testid="stNumberInput"] input,
-    [data-testid="stButton"] button, [data-testid="stButton"] button *,
-    [data-testid="stDownloadButton"] button, [data-testid="stDownloadButton"] button * {color:#0f172a !important}
-    [data-testid="stNumberInput"] input { -webkit-text-fill-color:#0f172a !important}
-    [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {background:#e2e8f0 !important}
-    [data-testid="stMetric"] {border-color:#475569 !important}
-    </style>""",unsafe_allow_html=True)
+    return st.plotly_chart(fig,theme="streamlit",**kwargs)
+truss_editor=components.declare_component("structlab_truss_editor",path=str(Path(__file__).parent/"editor"))
 column_zh = {
     "member":"桿件", "i":"起點", "j":"終點", "group":"類別", "length_m":"長度 (m)",
     "extension_mm":"伸長量 (mm)", "force_kN":"軸力 (kN)", "stress_MPa":"應力 (MPa)",
@@ -74,13 +58,6 @@ pages={"home":("首頁","Home"),"analysis":("結構分析","Analysis"),"study":(
 if "_page_to_restore" in st.session_state:
     st.session_state["page"]=st.session_state.pop("_page_to_restore")
 page=st.sidebar.radio(tr("功能","Navigation"),list(pages),format_func=lambda x:tr(*pages[x]),key="page")
-if st.session_state.get("_last_page")=="custom" and (page!="custom" or st.session_state.get("_last_lang")!=lang):
-    if "custom_snapshot_nodes" in st.session_state:
-        st.session_state.custom_nodes=st.session_state.custom_snapshot_nodes.copy()
-        st.session_state.custom_members=st.session_state.custom_snapshot_members.copy()
-        st.session_state.custom_rev+=1
-st.session_state._last_page=page
-st.session_state._last_lang=lang
 st.title("StructLab")
 st.caption(tr("二維桁架分析與設計最佳化","2D truss analysis and design optimization"))
 st.info(tr("教育及概念設計用途。本工具為理想化線彈性模型，非工程規範檢核，不可用於實際結構安全認證。","Educational and conceptual design only. Idealized linear elastic model, not a code compliance or structural safety certification tool."))
@@ -174,7 +151,8 @@ elif page in ("analysis","study","opt"):
     L,mat,P,pos,udl,sw,sf,bf,limit=setting()
     if page=="analysis":
         st.header(tr("結構分析","Structural analysis"))
-        a,b,c,d,e=st.columns(5)
+        a,b,c=st.columns(3)
+        d,e=st.columns(2)
         kind=a.selectbox(tr("橋型","Type"),kinds,key="kind")
         H=b.number_input(tr("橋高 (m)","Height (m)"),1.,15.,5.,key="height")
         n=c.selectbox(tr("節間","Panels"),[4,6,8,10,12],index=1,key="panels")
@@ -186,7 +164,8 @@ elif page in ("analysis","study","opt"):
         except (ValueError,np.linalg.LinAlgError) as err: st.error(tr("無效模型或分析失敗：","Invalid model or analysis failed: ")+str(err))
     else:
         st.header(tr("參數研究","Parametric study") if page=="study" else tr("設計最佳化","Design optimization"))
-        a,b,c,d,e=st.columns(5)
+        a,b,c=st.columns(3)
+        d,e=st.columns(2)
         ks=a.multiselect(tr("橋型","Types"),kinds,default=kinds,key="s_kinds")
         hs=b.multiselect(tr("橋高 (m)","Height (m)"),list(range(2,13)),default=[3,4,5,6,7],key="s_h")
         ns=c.multiselect(tr("節間","Panels"),[4,6,8,10,12],default=[4,6,8],key="s_n")
@@ -245,73 +224,65 @@ elif page in ("analysis","study","opt"):
             st.download_button(tr("下載完整模擬資料","Download simulations"),df.to_csv(index=False).encode("utf-8-sig"),"structlab_simulations.csv",key="download_study")
 elif page=="custom":
     st.header(tr("自訂桁架建模","Build your own truss"))
-    st.caption(tr("以座標建立節點、勾選支承自由度，並指定連接桿件。表格可新增或刪除列；每次編輯後重新求解。","Create nodes by coordinates, restrain DOFs and connect members. Add or delete table rows; edits trigger a new analysis."))
+    st.caption(tr("在畫布上點擊新增節點、連接兩個節點建立桿件；選取節點即可設定支承與載重。","Click the canvas to add nodes, connect two nodes to create a member, and select a node to set supports and loads."))
     with st.sidebar:
         st.subheader(tr("材料與共用斷面","Material and shared section"))
-        E=number_input(tr("彈性模數 (GPa)","Young's modulus (GPa)"),10.,300.,200.,key="c_E")
-        rho=number_input(tr("密度 (kg/m³)","Density (kg/m³)"),500.,15000.,7850.,key="c_rho")
-        fy=number_input(tr("降伏強度 (MPa)","Yield strength (MPa)"),10.,1000.,250.,key="c_fy")
         D=number_input(tr("圓管外徑 (mm)","Tube diameter (mm)"),50.,600.,250.,key="c_D")
         t=number_input(tr("管厚 (mm)","Wall (mm)"),2.,30.,12.,key="c_t")
         sw=checkbox(tr("納入桿件自重","Include member self-weight"),False,key="c_sw")
-        sf=number_input(tr("應力安全係數","Stress safety factor"),1.,5.,1.5,key="c_sf")
-        bf=number_input(tr("Euler 挫屈安全係數","Euler buckling safety factor"),1.,5.,2.,key="c_bf")
-        limit=number_input(tr("容許垂直位移 (mm)","Vertical displacement limit (mm)"),1.,500.,60.,key="c_limit")
+        with st.expander(tr("材料與檢核進階設定","Advanced material and limits")):
+            E=number_input(tr("彈性模數 (GPa)","Young's modulus (GPa)"),10.,300.,200.,key="c_E")
+            rho=number_input(tr("密度 (kg/m³)","Density (kg/m³)"),500.,15000.,7850.,key="c_rho")
+            fy=number_input(tr("降伏強度 (MPa)","Yield strength (MPa)"),10.,1000.,250.,key="c_fy")
+            sf=number_input(tr("應力安全係數","Stress safety factor"),1.,5.,1.5,key="c_sf")
+            bf=number_input(tr("Euler 挫屈安全係數","Euler buckling safety factor"),1.,5.,2.,key="c_bf")
+            limit=number_input(tr("容許垂直位移 (mm)","Vertical displacement limit (mm)"),1.,500.,60.,key="c_limit")
     mat=Material(E*1e9,rho,fy*1e6)
     if "custom_nodes" not in st.session_state:
         st.session_state.custom_nodes,st.session_state.custom_members=triangle_tables()
         st.session_state.custom_rev=0
-    a,b=st.columns([3,1])
-    preset=a.selectbox(tr("建模範本","Starting template"),["Triangle",*kinds,"Empty"],format_func=lambda x:tr("三角形", "Triangle") if x=="Triangle" else tr("空白","Empty") if x=="Empty" else x,key="c_preset")
-    if b.button(tr("載入範本","Load template"),key="c_load"):
+    a,b=st.columns([3,2],vertical_alignment="bottom")
+    preset=a.selectbox(tr("從範本開始","Starting template"),["Triangle",*kinds,"Empty"],format_func=lambda x:tr("三角形","Triangle") if x=="Triangle" else tr("空白","Empty") if x=="Empty" else x,key="c_preset")
+    load=b.button(tr("載入／重建模型","Load / replace model"),key="c_load",help=tr("載入會替換目前的模型","Loading replaces the current model"))
+    span,height,panels=30.,5.,6
+    if preset in kinds:
+        with st.expander(tr("範本尺寸","Template dimensions"),expanded=True):
+            a,b,c=st.columns(3)
+            span=a.number_input(tr("跨度 (m)","Span (m)"),1.,100.,30.,key="c_tpl_span")
+            height=b.number_input(tr("橋高 (m)","Height (m)"),.5,30.,5.,key="c_tpl_height")
+            panels=c.selectbox(tr("節間","Panels"),[2,4,6,8,10,12],index=2,key="c_tpl_panels")
+    if load:
         if preset=="Triangle": nt,mt=triangle_tables()
         elif preset=="Empty":
             nt,mt=triangle_tables(); nt=nt.iloc[:0]; mt=mt.iloc[:0]
-        else: nt,mt=to_tables(bridge(preset,30,5,6,mat,Section.tube(250,12),100))
+        else: nt,mt=to_tables(bridge(preset,span,height,panels,mat,Section.tube(250,12),100))
         st.session_state.custom_nodes,st.session_state.custom_members=nt,mt
         st.session_state.custom_rev+=1
     rev=st.session_state.custom_rev
-    st.subheader(tr("1. 節點、支承與載重","1. Nodes, supports and loads"))
-    st.caption(tr("x 向右、y 向上；Fy 輸入負值代表向下載重。fix x / fix y 勾選表示該方向位移固定。範本橋梁為 30 m × 5 m、6 節間。","Positive x right and y up; negative Fy acts downward. Check a restraint to fix displacement in that direction. Bridge templates use 30 m × 5 m and 6 panels."))
-    cc=st.column_config
-    ns=st.data_editor(st.session_state.custom_nodes,hide_index=True,num_rows="dynamic",width="stretch",key=f"c_nodes_{rev}",column_config={
-        "id":cc.NumberColumn(tr("節點 ID","Node ID"),min_value=1,step=1,format="%d",required=True),
-        "x_m":cc.NumberColumn("x (m)",default=0.),"y_m":cc.NumberColumn("y (m)",default=0.),
-        "fix_x":cc.CheckboxColumn(tr("固定 x","Fix x"),default=False),"fix_y":cc.CheckboxColumn(tr("固定 y","Fix y"),default=False),
-        "fx_kN":cc.NumberColumn("Fx (kN)",default=0.),"fy_kN":cc.NumberColumn("Fy (kN)",default=0.)})
-    st.subheader(tr("2. 桿件連接","2. Member connectivity"))
-    ms=st.data_editor(st.session_state.custom_members,hide_index=True,num_rows="dynamic",width="stretch",key=f"c_members_{rev}",column_config={
-        "i":cc.NumberColumn(tr("起點 ID","Start ID"),min_value=1,step=1,format="%d",required=True),
-        "j":cc.NumberColumn(tr("終點 ID","End ID"),min_value=1,step=1,format="%d",required=True)})
-    st.session_state.custom_snapshot_nodes=ns.copy()
-    st.session_state.custom_snapshot_members=ms.copy()
-    # Save only when explicitly requested, without rebasing the editor's delta.
-    da,db,dc=st.columns(3)
-    da.download_button(tr("下載節點 CSV","Download nodes CSV"),ns.to_csv(index=False),"custom_nodes.csv",key="c_dn")
-    db.download_button(tr("下載桿件 CSV","Download members CSV"),ms.to_csv(index=False),"custom_members.csv",key="c_dm")
-    if dc.button(tr("保存目前模型","Keep current model"),key="c_save"):
-        st.session_state.custom_nodes=ns.copy(); st.session_state.custom_members=ms.copy()
-        st.session_state.custom_rev+=1
-        st.rerun()
-    st.caption(tr("編輯會在本次連線內保留，亦可按保存按鈕。載入範本會替換模型。","Edits persist across pages in this session. You can also keep the current model explicitly. Loading a template replaces it."))
-    st.subheader(tr("3. 分析結果","3. Analysis results"))
+    value=truss_editor(model=editor_payload(st.session_state.custom_nodes,st.session_state.custom_members),
+        lang="zh" if zh else "en",key=f"visual_truss_{rev}",default=None)
+    if value is not None:
+        try:
+            ns,ms=editor_tables(value)
+            st.session_state.custom_nodes=ns
+            st.session_state.custom_members=ms
+        except (ValueError,TypeError,KeyError) as err:
+            st.warning(tr("無法讀取編輯器模型：","Cannot read editor model: ")+str(err))
+    ns,ms=st.session_state.custom_nodes,st.session_state.custom_members
+    a,b=st.columns(2)
+    a.download_button(tr("下載節點 CSV","Download nodes CSV"),ns.to_csv(index=False),"custom_nodes.csv",key="c_dn")
+    b.download_button(tr("下載桿件 CSV","Download members CSV"),ms.to_csv(index=False),"custom_members.csv",key="c_dm")
+    st.caption(tr("模型會在本次連線內自動保存；編輯後立即重新分析。交叉桿件不會自動建立交點節點。","The model is saved during this session; edits trigger analysis automatically. Crossing members do not automatically create a joint."))
+    st.subheader(tr("分析結果","Analysis results"))
     model=None
     try:
         model,ids=build_custom(ns,ms,mat,Section.tube(D,t))
         r=solve(model,sw,sf,bf,displacement_limit_mm=limit)
         show(model,r,ids)
     except (ValueError,TypeError,np.linalg.LinAlgError) as err:
-        messages={"Complete every cell":"請填完每個欄位","Duplicate node ID":"節點 ID 重複","Duplicate node coordinates":"節點座標重複","Member references an unknown node ID":"桿件引用不存在的節點 ID","Isolated node":"有未連接桿件的節點","Invalid supports":"未設定有效支承","Invalid member":"桿件起訖點相同","Duplicate member":"有重複桿件","Unstable or ill-conditioned structure":"結構不穩定或數值條件不良；請檢查支承與三角化","Require 0 < 2t < D":"管厚須小於外徑的一半"}
+        messages={"Use 2–100 nodes and 1–400 members":"請先建立至少 2 個節點與 1 根桿件","Complete every cell":"請填完每個欄位","Duplicate node ID":"節點 ID 重複","Duplicate node coordinates":"節點座標重複","Member references an unknown node ID":"桿件引用不存在的節點 ID","Isolated node":"有未連接桿件的節點","Invalid supports":"未設定有效支承","Invalid member":"桿件起訖點相同","Duplicate member":"有重複桿件","Unstable or ill-conditioned structure":"結構不穩定或數值條件不良；請檢查支承與三角化","Require 0 < 2t < D":"管厚須小於外徑的一半"}
         st.warning(tr("尚無法分析：","Cannot analyze yet: ")+(messages.get(str(err),str(err)) if zh else str(err)))
-        if model is not None:
-            fig=go.Figure()
-            for i,j in model.members:
-                fig.add_trace(go.Scatter(x=model.nodes[[i,j],0],y=model.nodes[[i,j],1],mode="lines",line=dict(color="#94a3b8",width=3),showlegend=False))
-            fig.add_trace(go.Scatter(x=model.nodes[:,0],y=model.nodes[:,1],mode="markers+text",text=list(map(str,ids)),textposition="top center",showlegend=False))
-            fig.update_yaxes(scaleanchor="x",scaleratio=1,title="y (m)")
-            fig.update_xaxes(title="x (m)")
-            plot_chart(fig,width="stretch")
-    st.caption(tr("限 100 節點、400 桿件。所有桿件共用圓管斷面；不支援剛接、梁彎曲、拖曳繪圖或自訂拓樸最佳化。","Up to 100 nodes and 400 members. All members share a tube section; rigid joints, beam bending, drag-to-draw and custom topology optimization are not supported."))
+    st.caption(tr("限 100 節點、400 桿件。所有桿件共用圓管斷面；不支援剛接、梁彎曲或自訂拓樸最佳化。","Up to 100 nodes and 400 members. All members share a tube section; rigid joints, beam bending and custom topology optimization are not supported."))
 elif page=="moving":
     st.header(tr("移動集中載重與軸力包絡","Moving point load and force envelope"))
     st.caption(tr("模擬單一垂直載重從左端移至右端，逐點靜態求解（非動力分析）；節點間載重線性分配。","Move one vertical point load from left to right, solving each position statically (not dynamic analysis); loads between nodes are linearly distributed."))

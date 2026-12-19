@@ -49,3 +49,29 @@ def build_custom(nodes,members,material,section):
     model=Model(xy,pairs,fixed,forces,material,section)
     # solver indexes are internal; IDs supplied separately for UI mapping.
     return model,ids
+
+def editor_payload(nodes,members):
+    """Convert dataframes to serialization-friendly canvas state."""
+    return {"nodes":nodes[NODE_COLUMNS].to_dict("records"),"members":members[MEMBER_COLUMNS].to_dict("records")}
+
+def editor_tables(value):
+    """Validate canvas data even if temporarily unstable; solver validates mechanics."""
+    if not isinstance(value,dict): raise ValueError("Invalid editor state")
+    nodes=value["nodes"]; members=value["members"]
+    if not isinstance(nodes,list) or not isinstance(members,list) or len(nodes)>100 or len(members)>400:
+        raise ValueError("Use at most 100 nodes and 400 members")
+    nr=[]; ids=set(); coords=set()
+    for n in nodes:
+        i=parse_id(n["id"]); xy=(float(n["x_m"]),float(n["y_m"]))
+        f=(float(n["fx_kN"]),float(n["fy_kN"]))
+        if i in ids or xy in coords or not np.isfinite((*xy,*f)).all():
+            raise ValueError("Invalid or duplicate node")
+        if not all(isinstance(n[k],bool) for k in ("fix_x","fix_y")): raise ValueError("Invalid support")
+        ids.add(i); coords.add(xy)
+        nr.append([i,*xy,n["fix_x"],n["fix_y"],*f])
+    mr=[]; edges=set()
+    for m in members:
+        i,j=parse_id(m["i"]),parse_id(m["j"]); e=tuple(sorted((i,j)))
+        if i==j or i not in ids or j not in ids or e in edges: raise ValueError("Invalid or duplicate member")
+        edges.add(e); mr.append([i,j])
+    return pd.DataFrame(nr,columns=NODE_COLUMNS),pd.DataFrame(mr,columns=MEMBER_COLUMNS)
