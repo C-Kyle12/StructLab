@@ -1,1 +1,26 @@
-<!-- StructLab editor -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{--bg:#fff;--panel:#f1f5f9;--fg:#0f172a;--muted:#64748b;--border:#cbd5e1;--accent:#2563eb;--grid:#dce5ef;--danger:#dc2626;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}.bar,.actions,.fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bar{margin:2px 0 10px}.bar button{white-space:nowrap}button,input,select{background:var(--panel);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:9px 11px;font:inherit;min-height:38px}button{cursor:pointer;font-weight:600}button:hover{border-color:var(--accent)}button.active,.primary{background:var(--accent);color:var(--onaccent,#fff);border-color:var(--accent)}button:disabled{opacity:.4;cursor:not-allowed}button.danger{color:var(--danger)}button:focus-visible,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}.spacer{flex:1}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 230px;border:1px solid var(--border);border-radius:12px;overflow:hidden;min-height:400px}.canvas-wrap{min-width:0;position:relative}.canvas-wrap canvas{display:block;width:100%;height:400px;touch-action:none;cursor:crosshair;background:var(--bg)}.panel{background:var(--panel);padding:14px;border-left:1px solid var(--border)}.panel h3{font-size:15px;margin:0 0 12px}.panel p{font-size:13px;line-height:1.5;color:var(--muted);margin:8px 0}.panel label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}.panel input,.panel select{width:100%;background:var(--bg);min-width:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.panel .actions{margin-top:12px}.panel .actions button{flex:1}.hint{padding:9px 0;font-size:13px;color:var(--muted)}#status{min-height:22px;color:var(--fg);font-size:13px;margin:4px 0 0}#status.error{color:var(--danger)}#count{font-size:12px;color:var(--muted);white-space:nowrap}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:9px 0}.dot{margin-right:4px;color:var(--accent)}[hidden]{display:none!important} @media(max-width:580px){.workspace{grid-template-columns:1fr}.panel{border-left:0;border-top:1px solid var(--border)}.canvas-wrap canvas{height:320px}.bar button{padding:7px 8px;font-size:13px}}
+</style></head><body>
+<div class="bar">
+<button id="select" class="active" data-t="select">選取／移動</button><button id="add" data-t="add">＋ 新增節點</button><button id="connect" data-t="connect">＋ 連接桿件</button><button id="undo" data-t="undo">復原</button>
+<span class="spacer"></span><label for="snap" data-t="snap">格點</label><select id="snap"><option value=".25">0.25 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option><option value="2">2 m</option></select><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">＋</button><button id="fit" data-t="fit">適合畫面</button>
+</div>
+<div class="hint" id="hint"></div>
+<div class="workspace"><div class="canvas-wrap"><canvas id="canvas" aria-label="Interactive truss construction canvas"></canvas></div>
+<aside class="panel">
+<h3 data-t="properties">節點／桿件設定</h3>
+<label for="pick" data-t="pick">選取節點或桿件</label><select id="pick"></select>
+<div id="blank"><p data-t="blank">點選畫面中的節點或桿件，或從上方選單選取。</p></div>
+<div id="nodeform" hidden>
+<div class="pair"><div><label for="x">x (m)</label><input id="x" type="number" step=".25"></div><div><label for="y">y (m)</label><input id="y" type="number" step=".25"></div></div>
+<label for="support" data-t="support">支承類型</label><select id="support"><option value="free" data-t="free">無支承</option><option value="pin" data-t="pin">鉸支承（固定 x、y）</option><option value="ry" data-t="ry">滾支承（固定 y）</option><option value="rx" data-t="rx">滾支承（固定 x）</option></select>
+<div class="pair"><div><label for="fx">Fx (kN)</label><input id="fx" type="number" step="1"></div><div><label for="fy">Fy (kN)</label><input id="fy" type="number" step="1"></div></div>
+<p data-t="sign">正 x 向右、正 y 向上；向下力輸入負值。</p>
+<div class="actions"><button id="apply" class="primary" data-t="apply">套用</button><button id="delete" class="danger" data-t="delete">刪除</button></div>
+</div>
+<div id="memberform" hidden><p id="edgeinfo"></p><button class="danger" id="deletemember" data-t="delete">刪除桿件</button></div>
+<div id="addform" hidden><p data-t="coordinate">也可輸入精確座標。</p><div class="pair"><div><label for="ax">x (m)</label><input id="ax" type="number" value="0" step=".25"></div><div><label for="ay">y (m)</label><input id="ay" type="number" value="0" step=".25"></div></div><div class="actions"><button id="addexact" class="primary" data-t="addexact">新增座標</button></div></div>
+</aside></div>
+<div class="legend"><span><span class="dot">●</span><span data-t="node">節點</span></span><span style="color:#16a34a">▲ <span data-t="supportShort">支承</span></span><span style="color:#ea580c">↓ <span data-t="force">外部載重</span></span><span id="count"></span></div><div id="status" role="status" aria-live="polite"></div>
+<script src="editor.js"></script></body></html>
